@@ -1,0 +1,67 @@
+name: apk-provenance
+
+# Signed build provenance for the validation APK that `verify` built on a push
+# to main. It lives in its own workflow so pull requests carry no skipped
+# check: it never runs for a pull request, it builds nothing, and it checks the
+# recorded hash before attesting.
+on:
+  workflow_run:
+    workflows:
+      - verify
+    types:
+      - completed
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  apk-provenance:
+    name: apk-provenance
+    # Only a green `verify` run that a push to this repository's main started.
+    # A pull request from a branch that happens to be called main is a
+    # `pull_request` run and stops here.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check the APK commit is still the head of main
+        # This workflow runs at the head of main, and the attestation names
+        # that commit. If main moved after the APK was built, attesting would
+        # tie the APK to a commit it was not built from, so it is left out and
+        # the newer push gets its own attestation.
+        id: head
+        env:
+          BUILT_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$BUILT_SHA" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APK built from $BUILT_SHA but main is at $GITHUB_SHA; no attestation for the superseded commit."
+          fi
+      - name: Download the validation APK
+        if: steps.head.outputs.current == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: horizon-validation-apk-debug
+          path: apk
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Check the recorded sha256
+        if: steps.head.outputs.current == 'true'
+        working-directory: apk
+        run: sha256sum -c app-debug.apk.sha256
+      - name: Attest build provenance
+        if: steps.head.outputs.current == 'true'
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
+        with:
+          subject-path: apk/app-debug.apk
