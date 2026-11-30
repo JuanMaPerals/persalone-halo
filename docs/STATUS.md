@@ -20,9 +20,9 @@
 
 La rama ejecutó correctamente `flutter analyze`, dos pruebas de contratos (`dart test` en `packages/contracts`) y dos pruebas de widgets (`flutter test` en `apps/mobile`). El workflow CI todavía requiere su primera ejecución en GitHub antes de poder seleccionarse como check obligatorio.
 
-## Acciones manuales pendientes
+## Ajustes de GitHub
 
-El propietario debe completar y verificar los ajustes indicados en [GITHUB_MANUAL_SETTINGS.md](GITHUB_MANUAL_SETTINGS.md). Hasta entonces, no se afirma que `main` esté protegida ni que exista un canal privado de vulnerabilidades.
+Comprobado el 2026-11-30: `main` está protegida por rulesets (pull request obligatorio, check `verify` obligatorio, sin force push ni borrado de la rama) y el reporte privado de vulnerabilidades está activo. No se exige todavía ninguna aprobación de revisión antes del merge.
 
 ## Proximidad permitida
 

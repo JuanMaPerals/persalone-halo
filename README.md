@@ -105,7 +105,7 @@ Contributors can use the public repository to explore and extend agents for tran
 
 ## Contributing and security
 
-The repository currently uses branches and pull requests; **never push directly to `main`**. Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [the current gate status](docs/STATUS.md), and [manual GitHub settings](docs/GITHUB_MANUAL_SETTINGS.md) before proposing work.
+The repository currently uses branches and pull requests; **never push directly to `main`**. Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [the current gate status](docs/STATUS.md) before proposing work.
 
 For local validation from the repository root:
 
@@ -117,7 +117,7 @@ flutter analyze
 bash tooling/preflight.sh --all
 ```
 
-Do not commit credentials, `.env` files, audio, transcripts, private evidence, voice data, certificates, or device identifiers. See [the architecture audit](docs/ARCHITECTURE_AUDIT_2026-08-19.md) for the current architectural decision record.
+Do not commit credentials, `.env` files, audio, transcripts, private evidence, voice data, certificates, or device identifiers.
 
 ## License
 
