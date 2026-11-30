@@ -76,8 +76,10 @@ gh run download <run-id> --repo JuanMaPerals/persalone-horizon -n horizon-valida
 
 Check it before installing: the `verify` job summary and the artifact's
 `app-debug.apk.sha256` give its sha256 (`sha256sum -c app-debug.apk.sha256`).
-For a build from a push to this repository, its signed build provenance can
-also be verified:
+Signed build provenance exists only for commits on `main`, and only for the
+APK that the `apk-provenance` run of that commit built, not for the one from
+`verify`. To install an attested build, download the artifact from that run
+and verify it:
 
 ```bash
 gh attestation verify app-debug.apk --repo JuanMaPerals/persalone-horizon
