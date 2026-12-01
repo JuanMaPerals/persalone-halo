@@ -23,7 +23,7 @@ The first product agent is **HORIZON Translate**: a bidirectional English ↔ Sp
 
 | Gate | Status | What is verifiably present | What is not claimed |
 |---|---|---|---|
-| **G0 — Governance & security baseline** | `PREPARED` | Contribution/security policies, preflight, CI definitions, secret scanning, SBOM generation and a `main` ruleset confirmed by the owner. | `verify` is the only required check and private vulnerability reporting is active (checked 2026-11-30). A review approval and required `secret-scan` and `sbom` checks are not enforced yet. |
+| **G0 — Governance & security baseline** | `PREPARED` | Contribution/security policies, preflight, CI definitions, secret scanning, SBOM generation and a `main` ruleset confirmed by the owner. | `verify` is the only required check and private vulnerability reporting is active (checked 2026-12-01). A review approval and required `secret-scan` and `sbom` checks are not enforced yet. |
 | **G1 — Flutter & canonical contracts** | `PREPARED` | Android/iOS Flutter shell, versioned Dart contracts, truth labels, typed errors and local tests. | No physical device evidence. |
 | **G2 — Halo integration** | `PREPARED` | Fail-closed Halo adapter boundary, upstream decision and deterministic fixture. | Discovery, pairing, identity, battery, Lua, USERDATA or connected Halo state. |
 | **G3 — Input audio** | `PREPARED` | Android host capture path, runtime permission flow, PCM/timestamp diagnostics and physical-validation procedure. | Reproducible Android microphone, latency, drop-frame or device evidence. |
