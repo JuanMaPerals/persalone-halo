@@ -185,7 +185,7 @@ function grabar() {
     const vs = speechSynthesis.getVoices().filter(v => v.lang.startsWith(c.dst)); const voz = vs.find(v => v.localService) || vs[0]; if (voz) { u.voice = voz; f.voz = voz.name + (voz.localService ? ' (local)' : ' (remota)'); }
     const tCola = performance.now(); f.finalToSpeechQueued = tCola - tFinal;
     const guarda = setTimeout(() => cerrar('la voz no llegó a sonar en 10 s'), 10000);
-    u.onstart = () => { const t = performance.now(); f.speechQueuedToAudible = t - tCola; f.speechEndToAudible = tFinVoz == null ? null : t - tFinVoz; $('paso').textContent = 'Sonando la traducción…'; };
+    u.onstart = () => { clearTimeout(guarda); const t = performance.now(); f.speechQueuedToAudible = t - tCola; f.speechEndToAudible = tFinVoz == null ? null : t - tFinVoz; $('paso').textContent = 'Sonando la traducción…'; };
     u.onend = () => { clearTimeout(guarda); cerrar(f.speechQueuedToAudible == null ? 'la voz terminó sin empezar' : null); };
     u.onerror = ev => { clearTimeout(guarda); cerrar('síntesis: ' + ev.error); };
     speechSynthesis.speak(u);
