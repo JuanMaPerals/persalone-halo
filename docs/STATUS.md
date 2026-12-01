@@ -1,12 +1,12 @@
 # Estado verificable de gates
 
-**Actualizado:** 2026-08-19
+**Actualizado:** 2026-12-01
 
 > La regla sigue siendo la misma: el estado se basa en gates de aceptación, no en volumen de código. `PREPARED` no equivale a `MEASURED`.
 
 | Gate | Estado en la rama G0/G1 | Evidencia actual | Límite explícito |
 |---|---|---|---|
-| G0 — gobernanza automatizable | `PREPARED` | `CONTRIBUTING.md` y `SECURITY.md` corregidos; preflight versionado; workflows de verificación, secret scan y SBOM. | No confirma protección de `main`, reporte privado ni características de GitHub que requieren acción del propietario. |
+| G0 — gobernanza automatizable | `PREPARED` | `CONTRIBUTING.md` y `SECURITY.md` corregidos; preflight versionado; workflows de verificación, secret scan y SBOM. | La protección de `main` y el reporte privado están comprobados (ver «Ajustes de GitHub»). No se exige aprobación de revisión, y `secret-scan` y `sbom` no son checks obligatorios. |
 | G1 — Flutter y contratos | `PREPARED` | Shell Android/iOS generado; contratos Dart versionados; análisis y pruebas locales verdes. | No hay adaptador Halo, BLE, audio, proveedor, agente ni OTA. |
 | G2 — conectividad Halo | `BLOCKED` | No se ha añadido código de conexión o discovery. | Requiere versiones fijadas de firmware/SDK y ensayos físicos. |
 | G3 — entrada aislada | `BLOCKED` | No hay micrófono ni transporte de captura. | Ninguna captura física está acreditada. |
@@ -18,7 +18,7 @@
 
 ## Validación local de G1
 
-La rama ejecutó correctamente `flutter analyze`, dos pruebas de contratos (`dart test` en `packages/contracts`) y dos pruebas de widgets (`flutter test` en `apps/mobile`). El workflow CI todavía requiere su primera ejecución en GitHub antes de poder seleccionarse como check obligatorio.
+La rama ejecutó correctamente `flutter analyze`, dos pruebas de contratos (`dart test` en `packages/contracts`) y dos pruebas de widgets (`flutter test` en `apps/mobile`). El workflow `verify` se ejecuta en cada pull request y es check obligatorio en `main`.
 
 ## Ajustes de GitHub
 
