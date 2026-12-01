@@ -170,7 +170,7 @@ function grabar() {
   const rec = new SR(); rec.lang = LOCALE[c.src]; rec.interimResults = false; rec.continuous = false; rec.maxAlternatives = 1;
   let tFinVoz = null, hecho = false;
   const cerrar = motivo => { if (hecho) return; hecho = true; if (motivo) f.error = motivo; filas.push(f); idx++; pintar(); mostrar(); };
-  rec.onspeechend = () => { tFinVoz = performance.now(); };
+  rec.onspeechend = () => { if (f.transcripcion == null) tFinVoz = performance.now(); };
   rec.onerror = e => cerrar('reconocimiento: ' + e.error);
   rec.onend = () => { if (!f.transcripcion) cerrar('sin transcripción'); };
   rec.onresult = async e => {
