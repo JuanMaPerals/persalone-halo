@@ -153,32 +153,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  apk-provenance:
-    name: apk-provenance
-    # Signed build provenance for the validation APK, only for pushes to this
-    # repository's own branches (never for pull requests). The only job with
-    # OIDC/attestation rights; it builds nothing and checks the hash first.
-    if: github.event_name == 'push'
-    needs: android-apk
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-    steps:
-      - name: Download the validation APK
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: horizon-validation-apk-debug
-          path: apk
-      - name: Check the recorded sha256
-        working-directory: apk
-        run: sha256sum -c app-debug.apk.sha256
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
-        with:
-          subject-path: apk/app-debug.apk
-
   vulnerability-audit:
     name: vulnerability-audit
     # Known vulnerabilities in the resolved Dart and npm dependencies. The
