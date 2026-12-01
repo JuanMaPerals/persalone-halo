@@ -174,19 +174,19 @@ function grabar() {
   rec.onerror = e => cerrar('reconocimiento: ' + e.error);
   rec.onend = () => { if (!f.transcripcion) cerrar('sin transcripción'); };
   rec.onresult = async e => {
-    const tFinal = performance.now(); if (tFinVoz == null || tFinVoz > tFinal) tFinVoz = tFinal;
+    const tFinal = performance.now(); if (tFinVoz != null && tFinVoz > tFinal) tFinVoz = null;
     f.transcripcion = e.results[0][0].transcript; f.palabrasErradas = wer(c.ref, f.transcripcion);
-    f.speechEndToFinal = tFinal - tFinVoz;
+    f.speechEndToFinal = tFinVoz == null ? null : tFinal - tFinVoz;
     $('paso').textContent = 'Traduciendo…';
     try { f.traduccion = await traductores[c.src + c.dst].translate(f.transcripcion); }
     catch (err) { return cerrar('traducción: ' + err.message); }
     const tTrad = performance.now(); f.finalToTranslation = tTrad - tFinal;
     const u = new SpeechSynthesisUtterance(f.traduccion); u.lang = LOCALE[c.dst];
-    const voz = speechSynthesis.getVoices().find(v => v.lang.startsWith(c.dst)); if (voz) { u.voice = voz; f.voz = voz.name + (voz.localService ? ' (local)' : ' (remota)'); }
+    const vs = speechSynthesis.getVoices().filter(v => v.lang.startsWith(c.dst)); const voz = vs.find(v => v.localService) || vs[0]; if (voz) { u.voice = voz; f.voz = voz.name + (voz.localService ? ' (local)' : ' (remota)'); }
     const tCola = performance.now(); f.finalToSpeechQueued = tCola - tFinal;
     const guarda = setTimeout(() => cerrar('la voz no llegó a sonar en 10 s'), 10000);
-    u.onstart = () => { const t = performance.now(); f.speechQueuedToAudible = t - tCola; f.speechEndToAudible = t - tFinVoz; $('paso').textContent = 'Sonando la traducción…'; };
-    u.onend = () => { clearTimeout(guarda); cerrar(f.speechEndToAudible == null ? 'la voz terminó sin empezar' : null); };
+    u.onstart = () => { const t = performance.now(); f.speechQueuedToAudible = t - tCola; f.speechEndToAudible = tFinVoz == null ? null : t - tFinVoz; $('paso').textContent = 'Sonando la traducción…'; };
+    u.onend = () => { clearTimeout(guarda); cerrar(f.speechQueuedToAudible == null ? 'la voz terminó sin empezar' : null); };
     u.onerror = ev => { clearTimeout(guarda); cerrar('síntesis: ' + ev.error); };
     speechSynthesis.speak(u);
   };
@@ -195,7 +195,7 @@ function grabar() {
 
 function resumen() {
   return ['es→en', 'en→es'].map(s => {
-    const fs = filas.filter(f => f.sentido === s), buenas = fs.filter(f => !f.error && f.palabrasErradas <= 0.2);
+    const fs = filas.filter(f => f.sentido === s), buenas = fs.filter(f => f.palabrasErradas != null && f.palabrasErradas <= 0.2);
     const t = fs.filter(f => f.speechEndToAudible != null).map(f => f.speechEndToAudible);
     return { sentido: s, hechas: fs.length, transcripcionOk: buenas.length, errores: fs.filter(f => f.error).length,
       medianaSpeechEndToAudible: pct(t, 0.5), p90SpeechEndToAudible: pct(t, 0.9),
@@ -207,9 +207,9 @@ function resumen() {
 
 function pintar() {
   const r = resumen();
-  $('resumen').innerHTML = '<tr><th>Sentido</th><th>Frases</th><th>Transcripción ≤20 % errada</th><th>Fallos</th><th>Fin de voz → suena (mediana)</th><th>(p90)</th><th>Fin de voz → texto</th><th>Texto → traducción</th><th>Cola → suena</th></tr>' +
+  $('resumen').innerHTML = '<tr><th>Sentido</th><th>Frases</th><th>Transcripción ≤20 % errada</th><th>Fallos</th><th>Fin de voz → empieza la voz (mediana)</th><th>(p90)</th><th>Fin de voz → texto</th><th>Texto → traducción</th><th>Cola → empieza la voz</th></tr>' +
     r.map(x => `<tr><td>${x.sentido}</td><td class="n">${x.hechas}/10</td><td class="n ${x.hechas && x.transcripcionOk >= 8 ? 'ok' : ''}">${x.transcripcionOk}</td><td class="n ${x.errores ? 'bad' : ''}">${x.errores}</td><td class="n">${ms(x.medianaSpeechEndToAudible)}</td><td class="n">${ms(x.p90SpeechEndToAudible)}</td><td class="n">${ms(x.medianaSpeechEndToFinal)}</td><td class="n">${ms(x.medianaFinalToTranslation)}</td><td class="n">${ms(x.medianaSpeechQueuedToAudible)}</td></tr>`).join('');
-  $('detalle').innerHTML = '<tr><th>#</th><th>Referencia</th><th>Transcripción</th><th>Traducción</th><th>Erradas</th><th>Fin de voz → suena</th><th>Fallo</th></tr>' +
+  $('detalle').innerHTML = '<tr><th>#</th><th>Referencia</th><th>Transcripción</th><th>Traducción</th><th>Erradas</th><th>Fin de voz → empieza la voz</th><th>Fallo</th></tr>' +
     filas.map(f => `<tr><td>${f.sentido} ${f.n}</td><td>${esc(f.referencia)}</td><td>${esc(f.transcripcion || '')}</td><td>${esc(f.traduccion || '')}</td><td class="n">${f.palabrasErradas == null ? '—' : Math.round(f.palabrasErradas * 100) + ' %'}</td><td class="n">${ms(f.speechEndToAudible)}</td><td class="bad">${esc(f.error || '')}</td></tr>`).join('');
   $('json').value = JSON.stringify({ herramienta: 'horizon-medicion', fecha: new Date().toISOString(), capacidades: caps, resumen: r, frases: filas }, null, 1);
 }
