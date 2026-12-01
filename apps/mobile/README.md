@@ -18,4 +18,4 @@ flutter analyze
 (cd apps/mobile && flutter test)
 ```
 
-Consulta [el estado de gates](../../docs/STATUS.md) y [la auditoría de arquitectura](../../docs/ARCHITECTURE_AUDIT_2026-08-19.md) antes de ampliar el alcance.
+Consulta [el estado de gates](../../docs/STATUS.md) antes de ampliar el alcance.

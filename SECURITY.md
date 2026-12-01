@@ -13,7 +13,7 @@ Este repositorio contiene una base local-first de PersalOne Halo. No declara tod
 
 No abras una incidencia pública ni incluyas exploits, credenciales, audio, transcripciones, datos personales, identificadores de dispositivos o información de clientes en una pull request.
 
-El repositorio existe, pero el reporte privado de vulnerabilidades de GitHub sigue pendiente de activación y verificación por el propietario. Consulta [los ajustes manuales de GitHub](docs/GITHUB_MANUAL_SETTINGS.md). Hasta que el estado se compruebe, solicita al propietario una ruta privada antes de compartir detalles técnicos. Si la función de GitHub no está disponible, el propietario debe publicar una dirección privada controlada en este documento.
+El reporte privado de vulnerabilidades de GitHub está activo en este repositorio: abre la pestaña **Security** y pulsa **Report a vulnerability**. Si no puedes usarlo, solicita al propietario una ruta privada antes de compartir detalles técnicos.
 
 Incluye una descripción concisa, revisión afectada, pasos de reproducción, impacto y mitigación segura. Sanea todo material de apoyo; un proof of concept sintético y mínimo es preferible a datos reales.
 

@@ -32,6 +32,6 @@ Los contratos de `packages/contracts` no pueden depender de Flutter, SDKs de dis
 
 ## Revisión y divulgación de seguridad
 
-La configuración de protección de `main`, reporte privado de vulnerabilidades y otros ajustes de GitHub requiere acción del propietario. Consulta [los ajustes manuales pendientes](docs/GITHUB_MANUAL_SETTINGS.md) y no declares que estén activos hasta verificarlo.
+La protección de `main`, el reporte privado de vulnerabilidades y el resto de ajustes de GitHub los gestiona el propietario. El estado comprobado está en [docs/STATUS.md](docs/STATUS.md); no declares activo un ajuste sin verificarlo.
 
 No abras una incidencia pública con información sensible o un exploit reproducible. Solicita al propietario una ruta privada y sigue [SECURITY.md](SECURITY.md).

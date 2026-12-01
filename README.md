@@ -23,7 +23,7 @@ The first product agent is **HORIZON Translate**: a bidirectional English ↔ Sp
 
 | Gate | Status | What is verifiably present | What is not claimed |
 |---|---|---|---|
-| **G0 — Governance & security baseline** | `PREPARED` | Contribution/security policies, preflight, CI definitions, secret scanning, SBOM generation and a `main` ruleset confirmed by the owner. | One approval and required `verify`, `secret-scan`, `sbom` are documented hardening pending; private vulnerability reporting remains owner-configured. |
+| **G0 — Governance & security baseline** | `PREPARED` | Contribution/security policies, preflight, CI definitions, secret scanning, SBOM generation and a `main` ruleset confirmed by the owner. | `verify` is the only required check and private vulnerability reporting is active (checked 2026-12-01). A review approval and required `secret-scan` and `sbom` checks are not enforced yet. |
 | **G1 — Flutter & canonical contracts** | `PREPARED` | Android/iOS Flutter shell, versioned Dart contracts, truth labels, typed errors and local tests. | No physical device evidence. |
 | **G2 — Halo integration** | `PREPARED` | Fail-closed Halo adapter boundary, upstream decision and deterministic fixture. | Discovery, pairing, identity, battery, Lua, USERDATA or connected Halo state. |
 | **G3 — Input audio** | `PREPARED` | Android host capture path, runtime permission flow, PCM/timestamp diagnostics and physical-validation procedure. | Reproducible Android microphone, latency, drop-frame or device evidence. |
@@ -105,7 +105,7 @@ Contributors can use the public repository to explore and extend agents for tran
 
 ## Contributing and security
 
-The repository currently uses branches and pull requests; **never push directly to `main`**. Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [the current gate status](docs/STATUS.md), and [manual GitHub settings](docs/GITHUB_MANUAL_SETTINGS.md) before proposing work.
+The repository currently uses branches and pull requests; **never push directly to `main`**. Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [the current gate status](docs/STATUS.md) before proposing work.
 
 For local validation from the repository root:
 
@@ -117,7 +117,7 @@ flutter analyze
 bash tooling/preflight.sh --all
 ```
 
-Do not commit credentials, `.env` files, audio, transcripts, private evidence, voice data, certificates, or device identifiers. See [the architecture audit](docs/ARCHITECTURE_AUDIT_2026-08-19.md) for the current architectural decision record.
+Do not commit credentials, `.env` files, audio, transcripts, private evidence, voice data, certificates, or device identifiers.
 
 ## License
 
