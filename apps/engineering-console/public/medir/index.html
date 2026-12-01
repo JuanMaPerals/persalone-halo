@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HORIZON · Medición</title>
+<style>
+  :root { --bg:#0b0d12; --panel:#151922; --line:#2a3040; --text:#e8eaf0; --dim:#9aa3b5; --ok:#5fd0a0; --bad:#ff7a7a; --acc:#8fb4ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 28px 0 8px; color: var(--dim); font-weight: 600; }
+  p { margin: 8px 0; } small, .dim { color: var(--dim); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 12px 0; }
+  button { font: inherit; padding: 12px 18px; border-radius: 8px; border: 1px solid var(--line); background: #222a3a; color: var(--text); cursor: pointer; }
+  button.primary { background: var(--acc); color: #0b0d12; border-color: var(--acc); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .frase { font-size: 26px; line-height: 1.3; margin: 8px 0 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .scroll { overflow-x: auto; }
+  textarea { width: 100%; height: 140px; background: #0f131b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: 12px/1.4 ui-monospace, monospace; padding: 8px; }
+  #estado { min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HORIZON · Medición en este navegador</h1>
+  <p class="dim">Herramienta de medida. No es la app: mide el reconocimiento, la traducción y la voz de este navegador.</p>
+
+  <div class="panel">
+    <strong>Antes de empezar</strong>
+    <p>Esta página abre el micrófono de este equipo cuando pulses «Grabar». Lee tú las frases, sin nadie más hablando cerca. La página no envía ni guarda nada: el resultado se queda en esta pestaña hasta que lo copies. El reconocimiento de voz lo hace el navegador, y puede enviar el audio a un servidor de su fabricante; abajo se indica lo que el propio navegador declara.</p>
+    <div class="row"><button id="preparar" class="primary">Acepto y preparar</button><span id="estado" class="dim"></span></div>
+  </div>
+
+  <h2>Qué trae este navegador</h2>
+  <div class="panel scroll"><table id="caps"></table></div>
+
+  <div id="prueba" class="panel" hidden>
+    <small id="contador"></small>
+    <div class="frase" id="frase"></div>
+    <div class="row">
+      <button id="grabar" class="primary">Grabar esta frase</button>
+      <button id="saltar">Saltar</button>
+      <span id="paso" class="dim"></span>
+    </div>
+  </div>
+
+  <h2>Resultado</h2>
+  <div class="panel scroll"><table id="resumen"></table></div>
+  <div class="panel scroll"><table id="detalle"></table></div>
+  <div class="panel">
+    <div class="row"><button id="copiar">Copiar resultado</button><button id="bajar">Descargar resultado</button><span id="copiado" class="dim"></span></div>
+    <p><textarea id="json" readonly></textarea></p>
+  </div>
+</main>
+<script>
+'use strict';
+const FRASES = {
+  es: [
+    'Buenos días, tengo una reserva a nombre de García.',
+    '¿Me puede decir dónde está la estación de tren?',
+    'No quiero azúcar en el café, gracias.',
+    'La reunión empieza mañana a las nueve y media.',
+    'Necesito un médico, me duele mucho la cabeza.',
+    '¿Cuánto cuesta el billete de ida y vuelta?',
+    'Todavía no hemos recibido el contrato firmado.',
+    'Perdone, creo que se ha equivocado de número.',
+    'Me gustaría cambiar la habitación por una más tranquila.',
+    'Si llueve esta tarde, no iremos a la playa.'
+  ],
+  en: [
+    'Good morning, I have a booking under the name Garcia.',
+    'Could you tell me where the train station is?',
+    'I do not want sugar in my coffee, thank you.',
+    'The meeting starts tomorrow at half past nine.',
+    'I need a doctor, my head hurts a lot.',
+    'How much is a return ticket?',
+    'We still have not received the signed contract.',
+    'Excuse me, I think you have the wrong number.',
+    'I would like to change the room for a quieter one.',
+    'If it rains this afternoon, we will not go to the beach.'
+  ]
+};
+const LOCALE = { es: 'es-ES', en: 'en-US' };
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const caps = {}; const filas = []; const traductores = {};
+let cola = [], idx = 0;
+
+function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean); }
+function wer(ref, hyp) {
+  const a = norm(ref), b = norm(hyp); if (!a.length) return 1;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i].concat(Array(b.length).fill(0)));
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length] / a.length;
+}
+function pct(v, p) { if (!v.length) return null; const s = [...v].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]; }
+const ms = v => v == null ? '—' : Math.round(v) + ' ms';
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+
+async function detectar() {
+  caps.navegador = navigator.userAgent;
+  caps.origen = location.protocol;
+  caps.contextoSeguro = isSecureContext;
+  caps.reconocimiento = !!SR;
+  caps.traductor = 'Translator' in self;
+  caps.detectorIdioma = 'LanguageDetector' in self;
+  caps.sintesis = 'speechSynthesis' in window;
+  caps.elegirSalida = 'setSinkId' in HTMLMediaElement.prototype;
+  caps.webgpu = 'gpu' in navigator;
+  if (SR && typeof SR.available === 'function') {
+    for (const l of ['es', 'en']) {
+      try { caps['reconocimientoLocal_' + l] = await SR.available({ langs: [LOCALE[l]], processLocally: true }); }
+      catch (e) { caps['reconocimientoLocal_' + l] = 'error: ' + e.message; }
+    }
+  } else { caps.reconocimientoLocal_es = caps.reconocimientoLocal_en = 'el navegador no lo declara'; }
+  if (caps.traductor) {
+    for (const [s, t] of [['es', 'en'], ['en', 'es']]) {
+      try { caps['traductor_' + s + '_' + t] = await Translator.availability({ sourceLanguage: s, targetLanguage: t }); }
+      catch (e) { caps['traductor_' + s + '_' + t] = 'error: ' + e.message; }
+    }
+  }
+  if (caps.sintesis) {
+    await new Promise(r => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1500); speechSynthesis.getVoices(); });
+    const v = speechSynthesis.getVoices();
+    caps.voces_es = v.filter(x => x.lang.startsWith('es')).map(x => x.name + (x.localService ? ' (local)' : ' (remota)'));
+    caps.voces_en = v.filter(x => x.lang.startsWith('en')).map(x => x.name + (x.localService ? ' (local)' : ' (remota)'));
+  }
+  $('caps').innerHTML = Object.entries(caps).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(Array.isArray(v) ? (v.join(', ') || 'ninguna') : v)}</td></tr>`).join('');
+  pintar();
+}
+
+async function preparar() {
+  $('preparar').disabled = true;
+  const falta = [];
+  if (!caps.reconocimiento) falta.push('reconocimiento de voz');
+  if (!caps.traductor) falta.push('traductor');
+  if (!caps.sintesis) falta.push('síntesis de voz');
+  if (falta.length) { $('estado').textContent = 'No se puede medir: falta ' + falta.join(', ') + '.'; $('estado').className = 'bad'; pintar(); return; }
+  try {
+    for (const [s, t] of [['es', 'en'], ['en', 'es']]) {
+      $('estado').textContent = `Preparando traductor ${s}→${t}…`;
+      traductores[s + t] = await Translator.create({ sourceLanguage: s, targetLanguage: t,
+        monitor(m) { m.addEventListener('downloadprogress', e => { $('estado').textContent = `Descargando traductor ${s}→${t}: ${Math.round(e.loaded * 100)} %`; }); } });
+    }
+  } catch (e) { $('estado').textContent = 'El traductor no se pudo preparar: ' + e.message; $('estado').className = 'bad'; caps.errorTraductor = e.message; pintar(); return; }
+  $('estado').textContent = 'Listo.'; $('estado').className = 'ok';
+  cola = [...FRASES.es.map((f, i) => ({ src: 'es', dst: 'en', n: i + 1, ref: f })), ...FRASES.en.map((f, i) => ({ src: 'en', dst: 'es', n: i + 1, ref: f }))];
+  idx = 0; $('prueba').hidden = false; mostrar();
+}
+
+function mostrar() {
+  if (idx >= cola.length) { $('prueba').hidden = true; $('estado').textContent = 'Medición terminada. Copia o descarga el resultado.'; return; }
+  const c = cola[idx];
+  $('contador').textContent = `Frase ${idx + 1} de ${cola.length} · ${c.src === 'es' ? 'español → inglés' : 'inglés → español'}`;
+  $('frase').textContent = c.ref; $('paso').textContent = ''; $('grabar').disabled = false; $('saltar').disabled = false;
+}
+
+function grabar() {
+  const c = cola[idx]; const f = { sentido: c.src + '→' + c.dst, n: c.n, referencia: c.ref };
+  $('grabar').disabled = true; $('saltar').disabled = true; $('paso').textContent = 'Escuchando… lee la frase.';
+  const rec = new SR(); rec.lang = LOCALE[c.src]; rec.interimResults = false; rec.continuous = false; rec.maxAlternatives = 1;
+  let tFinVoz = null, hecho = false;
+  const cerrar = motivo => { if (hecho) return; hecho = true; if (motivo) f.error = motivo; filas.push(f); idx++; pintar(); mostrar(); };
+  rec.onspeechend = () => { tFinVoz = performance.now(); };
+  rec.onerror = e => cerrar('reconocimiento: ' + e.error);
+  rec.onend = () => { if (!f.transcripcion) cerrar('sin transcripción'); };
+  rec.onresult = async e => {
+    const tFinal = performance.now(); if (tFinVoz == null || tFinVoz > tFinal) tFinVoz = tFinal;
+    f.transcripcion = e.results[0][0].transcript; f.palabrasErradas = wer(c.ref, f.transcripcion);
+    f.speechEndToFinal = tFinal - tFinVoz;
+    $('paso').textContent = 'Traduciendo…';
+    try { f.traduccion = await traductores[c.src + c.dst].translate(f.transcripcion); }
+    catch (err) { return cerrar('traducción: ' + err.message); }
+    const tTrad = performance.now(); f.finalToTranslation = tTrad - tFinal;
+    const u = new SpeechSynthesisUtterance(f.traduccion); u.lang = LOCALE[c.dst];
+    const voz = speechSynthesis.getVoices().find(v => v.lang.startsWith(c.dst)); if (voz) { u.voice = voz; f.voz = voz.name + (voz.localService ? ' (local)' : ' (remota)'); }
+    const tCola = performance.now(); f.finalToSpeechQueued = tCola - tFinal;
+    const guarda = setTimeout(() => cerrar('la voz no llegó a sonar en 10 s'), 10000);
+    u.onstart = () => { const t = performance.now(); f.speechQueuedToAudible = t - tCola; f.speechEndToAudible = t - tFinVoz; $('paso').textContent = 'Sonando la traducción…'; };
+    u.onend = () => { clearTimeout(guarda); cerrar(f.speechEndToAudible == null ? 'la voz terminó sin empezar' : null); };
+    u.onerror = ev => { clearTimeout(guarda); cerrar('síntesis: ' + ev.error); };
+    speechSynthesis.speak(u);
+  };
+  try { rec.start(); } catch (err) { cerrar('no arrancó: ' + err.message); }
+}
+
+function resumen() {
+  return ['es→en', 'en→es'].map(s => {
+    const fs = filas.filter(f => f.sentido === s), buenas = fs.filter(f => !f.error && f.palabrasErradas <= 0.2);
+    const t = fs.filter(f => f.speechEndToAudible != null).map(f => f.speechEndToAudible);
+    return { sentido: s, hechas: fs.length, transcripcionOk: buenas.length, errores: fs.filter(f => f.error).length,
+      medianaSpeechEndToAudible: pct(t, 0.5), p90SpeechEndToAudible: pct(t, 0.9),
+      medianaSpeechEndToFinal: pct(fs.filter(f => f.speechEndToFinal != null).map(f => f.speechEndToFinal), 0.5),
+      medianaFinalToTranslation: pct(fs.filter(f => f.finalToTranslation != null).map(f => f.finalToTranslation), 0.5),
+      medianaSpeechQueuedToAudible: pct(fs.filter(f => f.speechQueuedToAudible != null).map(f => f.speechQueuedToAudible), 0.5) };
+  });
+}
+
+function pintar() {
+  const r = resumen();
+  $('resumen').innerHTML = '<tr><th>Sentido</th><th>Frases</th><th>Transcripción ≤20 % errada</th><th>Fallos</th><th>Fin de voz → suena (mediana)</th><th>(p90)</th><th>Fin de voz → texto</th><th>Texto → traducción</th><th>Cola → suena</th></tr>' +
+    r.map(x => `<tr><td>${x.sentido}</td><td class="n">${x.hechas}/10</td><td class="n ${x.hechas && x.transcripcionOk >= 8 ? 'ok' : ''}">${x.transcripcionOk}</td><td class="n ${x.errores ? 'bad' : ''}">${x.errores}</td><td class="n">${ms(x.medianaSpeechEndToAudible)}</td><td class="n">${ms(x.p90SpeechEndToAudible)}</td><td class="n">${ms(x.medianaSpeechEndToFinal)}</td><td class="n">${ms(x.medianaFinalToTranslation)}</td><td class="n">${ms(x.medianaSpeechQueuedToAudible)}</td></tr>`).join('');
+  $('detalle').innerHTML = '<tr><th>#</th><th>Referencia</th><th>Transcripción</th><th>Traducción</th><th>Erradas</th><th>Fin de voz → suena</th><th>Fallo</th></tr>' +
+    filas.map(f => `<tr><td>${f.sentido} ${f.n}</td><td>${esc(f.referencia)}</td><td>${esc(f.transcripcion || '')}</td><td>${esc(f.traduccion || '')}</td><td class="n">${f.palabrasErradas == null ? '—' : Math.round(f.palabrasErradas * 100) + ' %'}</td><td class="n">${ms(f.speechEndToAudible)}</td><td class="bad">${esc(f.error || '')}</td></tr>`).join('');
+  $('json').value = JSON.stringify({ herramienta: 'horizon-medicion', fecha: new Date().toISOString(), capacidades: caps, resumen: r, frases: filas }, null, 1);
+}
+
+$('preparar').onclick = preparar;
+$('grabar').onclick = grabar;
+$('saltar').onclick = () => { const c = cola[idx]; filas.push({ sentido: c.src + '→' + c.dst, n: c.n, referencia: c.ref, error: 'saltada' }); idx++; pintar(); mostrar(); };
+$('copiar').onclick = async () => { try { await navigator.clipboard.writeText($('json').value); $('copiado').textContent = 'Copiado.'; } catch (_) { $('json').select(); $('copiado').textContent = 'Selecciónalo y copia a mano.'; } };
+$('bajar').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('json').value], { type: 'application/json' })); a.download = 'horizon-medicion.json'; a.click(); };
+detectar();
+</script>
+</body>
+</html>
