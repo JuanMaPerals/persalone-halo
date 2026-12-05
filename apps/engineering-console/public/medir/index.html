@@ -152,7 +152,15 @@ async function preparar() {
         monitor(m) { m.addEventListener('downloadprogress', e => { $('estado').textContent = `Descargando traductor ${s}→${t}: ${Math.round(e.loaded * 100)} %`; }); } });
     }
   } catch (e) { $('estado').textContent = 'El traductor no se pudo preparar: ' + e.message; $('estado').className = 'bad'; caps.errorTraductor = e.message; pintar(); return; }
-  $('estado').textContent = 'Listo.'; $('estado').className = 'ok';
+  // Reconocimiento dentro del equipo si el navegador lo ofrece: no depende del servidor del fabricante.
+  caps.modoReconocimiento = 'servidor del navegador';
+  if (SR && typeof SR.install === 'function') {
+    try {
+      $('estado').textContent = 'Preparando reconocimiento en este equipo…';
+      if (await SR.install({ langs: [LOCALE.es, LOCALE.en], processLocally: true })) caps.modoReconocimiento = 'en este equipo';
+    } catch (e) { caps.errorReconocimientoLocal = e.message; }
+  }
+  $('estado').textContent = 'Listo. Reconocimiento: ' + caps.modoReconocimiento + '.'; $('estado').className = 'ok'; pintar();
   cola = [...FRASES.es.map((f, i) => ({ src: 'es', dst: 'en', n: i + 1, ref: f })), ...FRASES.en.map((f, i) => ({ src: 'en', dst: 'es', n: i + 1, ref: f }))];
   idx = 0; $('prueba').hidden = false; mostrar();
 }
@@ -168,10 +176,12 @@ function grabar() {
   const c = cola[idx]; const f = { sentido: c.src + '→' + c.dst, n: c.n, referencia: c.ref };
   $('grabar').disabled = true; $('saltar').disabled = true; $('paso').textContent = 'Escuchando… lee la frase.';
   const rec = new SR(); rec.lang = LOCALE[c.src]; rec.interimResults = false; rec.continuous = false; rec.maxAlternatives = 1;
+  if (caps.modoReconocimiento === 'en este equipo') rec.processLocally = true;
+  f.modo = caps.modoReconocimiento;
   let tFinVoz = null, hecho = false;
   const cerrar = motivo => { if (hecho) return; hecho = true; if (motivo) f.error = motivo; filas.push(f); idx++; pintar(); mostrar(); };
   rec.onspeechend = () => { if (f.transcripcion == null) tFinVoz = performance.now(); };
-  rec.onerror = e => cerrar('reconocimiento: ' + e.error);
+  rec.onerror = e => cerrar('reconocimiento: ' + e.error + (e.error === 'network' ? ' (el navegador no llegó a su servidor de voz)' : ''));
   rec.onend = () => { if (!f.transcripcion) cerrar('sin transcripción'); };
   rec.onresult = async e => {
     const tFinal = performance.now(); if (tFinVoz != null && tFinVoz > tFinal) tFinVoz = null;
